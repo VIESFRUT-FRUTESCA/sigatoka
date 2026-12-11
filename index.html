@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa de Sigatoka · VIESFRUT - FRUTESCA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d4a2c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sigatoka">
+<style>
+  html,body{margin:0;background:#1d4a2c}
+  #carga{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:600 17px system-ui,sans-serif;text-align:center;padding:24px}
+  #carga small{display:block;font-weight:400;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="carga"><div>Programa de Sigatoka<small>Cargando datos…</small></div></div>
+<script>
+/* App instalable del Programa de Sigatoka.
+ * El dashboard y sus datos viven en Google Apps Script; esta página lo carga a pantalla completa,
+ * fuera del marco de Google, para que el micrófono funcione (conversación por voz sin tocar). */
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbwCSa-vVzAMNuz663T_N7N73PUQdQeyaPgheiiDUUDCxT3WEuRkwoLT8rwfeAuaZf-m/exec';
+
+  function llamar(fn, args) {
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args || [] })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.error) throw new Error(j.error);
+      return j.result;
+    });
+  }
+
+  // Imitación de google.script.run para que el dashboard funcione igual que dentro de Google.
+  function runner(ok, fail) {
+    return new Proxy({}, {
+      get: function (_, k) {
+        if (k === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+        if (k === 'withFailureHandler') return function (f) { return runner(ok, f); };
+        if (k === 'withUserObject') return function () { return runner(ok, fail); };
+        return function () {
+          var a = Array.prototype.slice.call(arguments);
+          llamar(k, a).then(function (r) { if (ok) ok(r); })
+            .catch(function (e) { if (fail) fail(e); else console.error(k, e); });
+        };
+      }
+    });
+  }
+  window.google = { script: { run: runner(null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  function montar(html) {
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    d.head.querySelectorAll('style, link[rel=stylesheet], link[rel=preconnect]').forEach(function (n) {
+      document.head.appendChild(document.importNode(n, true));
+    });
+    var scripts = Array.prototype.slice.call(d.querySelectorAll('script'));
+    scripts.forEach(function (s) { s.parentNode.removeChild(s); });
+    document.body.innerHTML = d.body.innerHTML;
+    scripts.forEach(function (old) {
+      var s = document.createElement('script');
+      for (var i = 0; i < old.attributes.length; i++) s.setAttribute(old.attributes[i].name, old.attributes[i].value);
+      if (!old.src) s.textContent = old.textContent;
+      document.body.appendChild(s);
+    });
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    window.dispatchEvent(new Event('load'));
+  }
+
+  function error(e) {
+    var c = document.getElementById('carga');
+    if (c) c.innerHTML = '<div>No pude cargar el dashboard.<small>' + String((e && e.message) || e).replace(/</g, '&lt;') +
+      '<br><br><button onclick="location.reload()" style="font:inherit;padding:10px 18px;border-radius:10px;border:0;background:#f2c94c;color:#1d4a2c;font-weight:700">Reintentar</button></small></div>';
+  }
+
+  var intentos = 0;
+  (function cargar() {
+    llamar('getIndexHtml').then(montar).catch(function (e) {
+      if (++intentos < 3) setTimeout(cargar, 1500); else error(e);
+    });
+  })();
+})();
+</script>
+</body>
+</html>
