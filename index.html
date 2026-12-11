@@ -56,6 +56,9 @@
   window.google = { script: { run: runner(null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  // Guarda el aviso de instalación de Chrome/Android para el botón «Descargar aplicación».
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; });
+  window.addEventListener('appinstalled', function () { window.__instalar = null; });
 
   function montar(html) {
     var d = new DOMParser().parseFromString(html, 'text/html');
@@ -91,23 +94,3 @@
 </script>
 </body>
 </html>
-
-<script>
-/* Botón Inicio: aparece cuando Sigatoka se abre desde el Portal Viesfrut y regresa al portal. */
-(function () {
-  var u = null;
-  try { u = sessionStorage.getItem('vf_portal'); } catch (e) {}
-  if (!u) return;
-  function poner() {
-    if (!document.body || document.getElementById('vf-inicio')) return;
-    var b = document.createElement('button');
-    b.id = 'vf-inicio'; b.type = 'button'; b.title = 'Regresar al Portal Viesfrut';
-    b.innerHTML = '&#8962; Inicio';
-    b.setAttribute('style', 'position:fixed;z-index:2147483000;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(6,78,59,.92);color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer');
-    b.onclick = function () { location.href = u; };
-    document.body.appendChild(b);
-  }
-  poner();
-  setInterval(poner, 1000);
-})();
-</script>
